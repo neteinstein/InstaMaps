@@ -35,6 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -101,6 +102,9 @@ fun SettingsRoute(
         } else {
             null
         }
+    LaunchedEffect(Unit) {
+        viewModel.onScreenEntered()
+    }
 
     SettingsScreen(
         uiState = uiState,
@@ -393,6 +397,7 @@ private fun UpdateSection(
             text = stringResource(R.string.settings_update_button),
             onClick = onUpdateClicked,
             enabled = !isBusy,
+            tone = updateButtonTone(status),
         )
 
         when (status) {
@@ -405,6 +410,7 @@ private fun UpdateSection(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 8.dp),
                 )
+            is UpdateStatus.UpdateAvailable -> Unit
             is UpdateStatus.Failed ->
                 Text(
                     text = status.message,
@@ -422,6 +428,9 @@ private fun UpdateSection(
         }
     }
 }
+
+private fun updateButtonTone(status: UpdateStatus): ButtonTone =
+    if (status is UpdateStatus.UpdateAvailable) ButtonTone.SUCCESS else ButtonTone.DEFAULT
 
 @Composable
 private fun UpdateStatusRow(

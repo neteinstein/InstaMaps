@@ -40,6 +40,22 @@ class SettingsViewModel(
         }
     }
 
+    /**
+     * Runs a background update check when Settings is entered so the "Update to latest" button can
+     * reflect availability immediately (green when a release is found), without auto-downloading.
+     */
+    fun onScreenEntered() {
+        viewModelScope.launch {
+            when (val result = checkForUpdateUseCase().getOrNull()) {
+                is UpdateCheckResult.UpToDate ->
+                    _uiState.value = _uiState.value.copy(updateStatus = UpdateStatus.UpToDate(result.currentVersionName))
+                is UpdateCheckResult.UpdateAvailable ->
+                    _uiState.value = _uiState.value.copy(updateStatus = UpdateStatus.UpdateAvailable(result.update))
+                null -> Unit
+            }
+        }
+    }
+
     fun onApiKeyChanged(value: String) {
         _uiState.value =
             _uiState.value.copy(
@@ -97,10 +113,15 @@ class SettingsViewModel(
      * a `WorkManager` job that would survive the app leaving the foreground.
      */
     fun onUpdateClicked() {
+        val availableUpdate = (_uiState.value.updateStatus as? UpdateStatus.UpdateAvailable)?.update
+        if (availableUpdate != null) {
+            viewModelScope.launch { downloadAndInstall(availableUpdate) }
+            return
+        }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(updateStatus = UpdateStatus.Checking)
             checkForUpdateUseCase()
-                .onSuccess { result -> handleCheckResult(result) }
+                .onSuccess { result -> handleCheckResultForUpdateClick(result) }
                 .onFailure { error ->
                     _uiState.value = _uiState.value.copy(updateStatus = UpdateStatus.Failed(error.toUserMessage()))
                 }
@@ -113,6 +134,15 @@ class SettingsViewModel(
     }
 
     private suspend fun handleCheckResult(result: UpdateCheckResult) {
+        when (result) {
+            is UpdateCheckResult.UpToDate ->
+                _uiState.value = _uiState.value.copy(updateStatus = UpdateStatus.UpToDate(result.currentVersionName))
+            is UpdateCheckResult.UpdateAvailable ->
+                _uiState.value = _uiState.value.copy(updateStatus = UpdateStatus.UpdateAvailable(result.update))
+        }
+    }
+
+    private suspend fun handleCheckResultForUpdateClick(result: UpdateCheckResult) {
         when (result) {
             is UpdateCheckResult.UpToDate ->
                 _uiState.value = _uiState.value.copy(updateStatus = UpdateStatus.UpToDate(result.currentVersionName))
