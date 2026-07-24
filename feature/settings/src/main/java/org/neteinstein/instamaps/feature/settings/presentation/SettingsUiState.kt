@@ -1,5 +1,7 @@
 package org.neteinstein.instamaps.feature.settings.presentation
 
+import org.neteinstein.instamaps.core.update.domain.AppUpdate
+
 /**
  * UI state for [SettingsViewModel]. [apiKeyInput] mirrors the text field as the user types, while
  * [savedApiKey] is the last value known to be persisted (set on initial load and again right after
@@ -45,6 +47,9 @@ sealed class UpdateStatus {
 
     /** The installed build is already the latest one published on GitHub Releases. */
     data class UpToDate(val currentVersionName: String) : UpdateStatus()
+
+    /** A newer build exists and is ready to be downloaded/installed on button tap. */
+    data class UpdateAvailable(val update: AppUpdate) : UpdateStatus()
 
     data object Downloading : UpdateStatus()
 
