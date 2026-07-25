@@ -6,5 +6,6 @@
     <string name="history_open_video">Open video</string>
     <string name="history_open_maps">Open in Google Maps</string>
     <string name="history_no_location_found">No location found</string>
-    <string name="history_more_locations">+%1$d more</string>
+    <string name="history_more_locations">Show %1$d more</string>
+    <string name="history_show_less">Show less</string>
 </resources>
