@@ -333,3 +333,25 @@ Development Setup), not a build-time secret. The built APK is renamed to
 `InstaMaps_version1_0_42.apk`) before being uploaded as the release asset, and the APK's SHA-1
 checksum is computed and prepended to the auto-generated release notes so it can be verified after
 download.
+
+## Agent Roles
+
+Four role definitions - Architect, Developer, QA, Security Manager - exist in parallel for both
+Claude Code and GitHub Copilot, each pointing back at this file for project facts instead of
+duplicating them:
+
+- **Claude Code**: `.claude/agents/{architect,developer,qa,security-manager}.md` - real
+  sub-agents. Claude can delegate to them directly (e.g. "use the architect agent to design this,
+  then the developer agent to implement it").
+- **GitHub Copilot**: `.github/chatmodes/{architect,developer,qa,security-manager}.chatmode.md` -
+  custom chat modes selectable from the mode dropdown in VS Code. Copilot cannot switch modes
+  itself mid-conversation, so these are picked manually per step.
+- **GitHub Copilot, single-session orchestration**: `.github/prompts/orchestrate.prompt.md` - a
+  reusable prompt (`/orchestrate` in VS Code) that has one Copilot session role-play through all
+  four roles in sequence, each step consuming the previous one's output. This simulates the
+  hand-off Claude Code does natively with real sub-agents; it's still one model instance and one
+  context, not isolated agents.
+
+Keep the two copies of each role's responsibilities in sync when either changes - there's no
+shared include mechanism between `.claude/agents/*.md` and `.github/chatmodes/*.chatmode.md`, so
+this is a manual step.
