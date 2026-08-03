@@ -333,3 +333,31 @@ Development Setup), not a build-time secret. The built APK is renamed to
 `InstaMaps_version1_0_42.apk`) before being uploaded as the release asset, and the APK's SHA-1
 checksum is computed and prepended to the auto-generated release notes so it can be verified after
 download.
+
+## Agent Roles
+
+Four role definitions - Architect, Developer, QA, Security Manager - exist in parallel for both
+Claude Code and GitHub Copilot, each pointing back at this file for project facts instead of
+duplicating them. Both tools give each role a real, isolated sub-agent session (its own context
+window) rather than a single session role-playing multiple personas:
+
+- **Claude Code**: `.claude/agents/{architect,developer,qa,security-manager}.md` - sub-agents.
+  Claude can delegate to them directly (e.g. "use the architect agent to design this, then the
+  developer agent to implement it").
+- **GitHub Copilot**: `.github/agents/{architect,developer,qa,security-manager}.agent.md` -
+  custom agents (works across Copilot CLI, IDE, and the cloud coding agent, not just one UI).
+  Copilot's runtime auto-delegates to whichever one matches the request (`infer: true` in each
+  file's frontmatter), or a role can be invoked directly (`copilot --agent=developer`).
+- **GitHub Copilot orchestrator**: `.github/agents/orchestrator.agent.md` - a fifth,
+  explicitly-invoked (`infer: false`) agent that runs a change through all four roles in sequence
+  via real sub-agent delegation (its `agents:` frontmatter field lists the four it can hand off
+  to), looping developer/qa/security-manager until every step passes.
+- **Reactive hand-off between roles**: on GitHub, this repo's Agents tab can configure Copilot
+  cloud agent automations (trigger: PR opened / PR synchronized) so e.g. the `qa` agent runs
+  automatically the moment the `developer` agent's PR gets new commits, and `security-manager`
+  runs automatically after that. This is UI-configured per repo, not a committable file, so it
+  isn't set up by this repo's contents alone.
+
+Keep the two copies of each role's responsibilities in sync when either changes - there's no
+shared include mechanism between `.claude/agents/*.md` and `.github/agents/*.agent.md`, so this is
+a manual step.
