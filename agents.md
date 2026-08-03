@@ -337,9 +337,16 @@ download.
 ## Agent Roles
 
 Four role definitions - Architect, Developer, QA, Security Manager - exist in parallel for both
-Claude Code and GitHub Copilot, each pointing back at this file for project facts instead of
-duplicating them. Both tools give each role a real, isolated sub-agent session (its own context
-window) rather than a single session role-playing multiple personas:
+Claude Code and GitHub Copilot. Both tools give each role a real, isolated sub-agent session (its
+own context window) rather than a single session role-playing multiple personas.
+
+Neither tool supports including one file from another, but both agents read files as part of
+normal operation, so the actual role prose (responsibilities, output format) lives in exactly one
+place - `agent-roles/{architect,developer,qa,security-manager,orchestrator}.md` - and every
+tool-specific agent file is a thin wrapper: just its required frontmatter plus one line telling
+the agent to go read its `agent-roles/*.md` file first. That shared file in turn says to read this
+file (`agents.md`) for project context, so a role always picks up both layers before doing
+anything:
 
 - **Claude Code**: `.claude/agents/{architect,developer,qa,security-manager}.md` - sub-agents.
   Claude can delegate to them directly (e.g. "use the architect agent to design this, then the
@@ -351,13 +358,17 @@ window) rather than a single session role-playing multiple personas:
 - **GitHub Copilot orchestrator**: `.github/agents/orchestrator.agent.md` - a fifth,
   explicitly-invoked (`infer: false`) agent that runs a change through all four roles in sequence
   via real sub-agent delegation (its `agents:` frontmatter field lists the four it can hand off
-  to), looping developer/qa/security-manager until every step passes.
+  to), looping developer/qa/security-manager until every step passes. Its prose lives at
+  `agent-roles/orchestrator.md` the same way; Claude Code doesn't have a matching subagent file
+  for it since orchestration on that side is just Claude using the Agent tool directly.
 - **Reactive hand-off between roles**: on GitHub, this repo's Agents tab can configure Copilot
   cloud agent automations (trigger: PR opened / PR synchronized) so e.g. the `qa` agent runs
   automatically the moment the `developer` agent's PR gets new commits, and `security-manager`
   runs automatically after that. This is UI-configured per repo, not a committable file, so it
   isn't set up by this repo's contents alone.
 
-Keep the two copies of each role's responsibilities in sync when either changes - there's no
-shared include mechanism between `.claude/agents/*.md` and `.github/agents/*.agent.md`, so this is
-a manual step.
+Only the frontmatter differs between the two tools' copies of a role now (Claude's plain
+`tools: Read, Grep, ...` list vs. Copilot's `tools: [read, search, ...]` plus its `infer`/
+`user-invocable` fields) - there's no more prose to keep in sync by hand. When a role's
+responsibilities change, edit its one `agent-roles/*.md` file; only touch the wrapper files if the
+frontmatter itself (description, tool grants) needs to change.
