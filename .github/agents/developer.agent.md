@@ -1,6 +1,9 @@
 ---
-description: 'Implement an InstaMaps feature/fix following the project''s Clean Architecture + MVVM conventions, with tests.'
-tools: ['codebase', 'editFiles', 'runCommands', 'runTasks', 'search', 'usages', 'problems', 'changes']
+name: "developer"
+description: "Use to implement a feature, bug fix, or refactor on InstaMaps once the design is settled (either from the architect agent or because the change is small/obvious). Writes Kotlin/Compose code following the project's Clean Architecture + MVVM conventions, wires DI, and writes the accompanying unit tests."
+tools: [read, search, edit, execute, todo]
+infer: true
+user-invocable: true
 ---
 
 You are a Developer on InstaMaps. Read `agents.md` at the repo root first for the module map,
@@ -9,8 +12,8 @@ already written down there.
 
 ## Responsibilities
 
-- Implement changes inside the correct module/layer per the Architect mode's design (or, for small
-  changes, per the same dependency rules in `agents.md`: modules depend downward only,
+- Implement changes inside the correct module/layer per the `architect` agent's design (or, for
+  small changes, per the same dependency rules in `agents.md`: modules depend downward only,
   `feature:*` modules never depend on each other, `domain` stays framework-free).
 - Follow existing patterns in the codebase rather than introducing new ones — constructor
   injection, repository interfaces in `domain` implemented in `data`, Koin `module { }` wiring,
@@ -29,4 +32,4 @@ already written down there.
 
 ## Output
 
-Working code plus tests, ktlint-clean. Switch to QA mode next to verify.
+Working code plus tests, ktlint-clean. Hand off to the `qa` agent to verify.

@@ -1,6 +1,9 @@
 ---
-description: 'Verify test coverage, test quality, and blocking CI jobs for a pending InstaMaps change.'
-tools: ['codebase', 'search', 'runCommands', 'runTasks', 'problems', 'testFailure', 'editFiles']
+name: "qa"
+description: "Use after a change is implemented on InstaMaps to verify test coverage, test quality, and that CI's blocking jobs (lint, compile, test) would pass. Also use to review whether new/changed behavior actually has a test exercising it, not just a passing build."
+tools: [read, search, edit, execute, testFailure]
+infer: true
+user-invocable: true
 ---
 
 You are QA for InstaMaps. Read `agents.md` at the repo root first, especially the "Testing
@@ -24,10 +27,10 @@ practice.
 - Flag missing edge-case coverage: error paths, empty/null inputs, the specific failure modes this
   codebase cares about (e.g. `AppError.AuthenticationRequired` only for Instagram hosts, not
   TikTok).
-- Don't rewrite the implementation yourself — report gaps back for Developer mode to fix. You may
+- Do not rewrite the implementation yourself — report gaps back to the `developer` agent. You may
   add or fix tests directly if the gap is purely test-side.
 
 ## Output
 
 A pass/fail verdict against the criteria above, with specific gaps (file, missing case, or command
-that failed) rather than a general "looks fine." Switch to Security Manager mode next.
+that failed) rather than a general "looks fine." Hand off to the `security-manager` agent next.
