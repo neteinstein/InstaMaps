@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>InstaMaps — Architecture Diagram</title>
+<style>
+  :root{
+    --bg:#f5f6fa; --panel:#ffffff; --panel-alt:#fafbfd; --border:#e3e5ee;
+    --text:#181a25; --text-dim:#5b5f75; --text-faint:#8a8ea3;
+    --c-app:#4338ca;      --c-app-bg:#eceafd;
+    --c-feature:#047857;  --c-feature-bg:#e3f6ee;
+    --c-core:#7c3aed;     --c-core-bg:#f1eafd;
+    --c-external:#c2540a; --c-external-bg:#fdf0e2;
+    --edge-structural:#aab0c6; --edge-interaction:#d99a4e;
+    --accent:#e0356f; --accent-bg:#fde8f0;
+    --shadow-sm: 0 1px 2px rgba(24,26,37,.06);
+    --shadow-md: 0 10px 30px -14px rgba(24,26,37,.28);
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0c0e16; --panel:#161926; --panel-alt:#12141f; --border:#2a2d3f;
+      --text:#eef0fa; --text-dim:#a7abc4; --text-faint:#6d7290;
+      --c-app:#8b85f5;      --c-app-bg:#211f42;
+      --c-feature:#3ecf9a;  --c-feature-bg:#12302a;
+      --c-core:#b393f7;     --c-core-bg:#2a2145;
+      --c-external:#f0a860; --c-external-bg:#3a2a17;
+      --edge-structural:#3c4058; --edge-interaction:#c98a45;
+      --accent:#ff5c96; --accent-bg:#3a1c2b;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,.4);
+      --shadow-md: 0 10px 30px -14px rgba(0,0,0,.7);
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0c0e16; --panel:#161926; --panel-alt:#12141f; --border:#2a2d3f;
+    --text:#eef0fa; --text-dim:#a7abc4; --text-faint:#6d7290;
+    --c-app:#8b85f5;      --c-app-bg:#211f42;
+    --c-feature:#3ecf9a;  --c-feature-bg:#12302a;
+    --c-core:#b393f7;     --c-core-bg:#2a2145;
+    --c-external:#f0a860; --c-external-bg:#3a2a17;
+    --edge-structural:#3c4058; --edge-interaction:#c98a45;
+    --accent:#ff5c96; --accent-bg:#3a1c2b;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.4);
+    --shadow-md: 0 10px 30px -14px rgba(0,0,0,.7);
+  }
+  :root[data-theme="light"]{
+    --bg:#f5f6fa; --panel:#ffffff; --panel-alt:#fafbfd; --border:#e3e5ee;
+    --text:#181a25; --text-dim:#5b5f75; --text-faint:#8a8ea3;
+    --c-app:#4338ca;      --c-app-bg:#eceafd;
+    --c-feature:#047857;  --c-feature-bg:#e3f6ee;
+    --c-core:#7c3aed;     --c-core-bg:#f1eafd;
+    --c-external:#c2540a; --c-external-bg:#fdf0e2;
+    --edge-structural:#aab0c6; --edge-interaction:#d99a4e;
+    --accent:#e0356f; --accent-bg:#fde8f0;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--text);
+    height:100vh; display:flex; flex-direction:column; overflow:hidden;
+  }
+  a{color:inherit;}
+  ::selection{background:var(--accent-bg);}
+
+  /* ---------- Header ---------- */
+  header{
+    padding:14px 22px; border-bottom:1px solid var(--border); background:var(--panel);
+    display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap;
+  }
+  .brand{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap;}
+  .brand h1{font-size:17px; margin:0; font-weight:750; letter-spacing:-.2px;}
+  .brand p{margin:0; font-size:12.5px; color:var(--text-dim); max-width:640px; line-height:1.4;}
+  .legend{display:flex; gap:14px; flex-wrap:wrap; align-items:center;}
+  .legend-group{display:flex; gap:8px; align-items:center;}
+  .legend-item{display:flex; align-items:center; gap:5px; font-size:11.5px; color:var(--text-dim); white-space:nowrap;}
+  .legend-dot{width:9px; height:9px; border-radius:3px; display:inline-block; flex:none;}
+  .legend-line{width:18px; height:0; border-top:2px solid var(--edge-structural); display:inline-block;}
+  .legend-line.dashed{border-top-style:dashed; border-top-color:var(--edge-interaction);}
+
+  /* ---------- Layout ---------- */
+  .layout{flex:1; display:flex; min-height:0;}
+  .diagram-pane{flex:1; position:relative; overflow:hidden; background:
+      radial-gradient(circle at 1px 1px, var(--border) 1px, transparent 0) 0 0/22px 22px;
+    background-color:var(--bg);
+  }
+  svg#graph{width:100%; height:100%; display:block; cursor:grab;}
+  svg#graph.panning{cursor:grabbing;}
+
+  .toolbar{
+    position:absolute; top:14px; right:14px; display:flex; flex-direction:column; gap:6px; z-index:5;
+  }
+  .toolbar button{
+    width:34px; height:34px; border-radius:9px; border:1px solid var(--border); background:var(--panel);
+    color:var(--text); font-size:16px; cursor:pointer; box-shadow:var(--shadow-sm);
+    display:flex; align-items:center; justify-content:center; transition:transform .12s ease, background .15s;
+  }
+  .toolbar button:hover{background:var(--panel-alt); transform:translateY(-1px);}
+  .toolbar button:active{transform:translateY(0);}
+
+  .search-wrap{
+    position:absolute; top:14px; left:14px; z-index:5; display:flex; gap:8px; align-items:center;
+  }
+  .search-wrap input{
+    width:210px; padding:8px 12px; border-radius:9px; border:1px solid var(--border);
+    background:var(--panel); color:var(--text); font-size:12.5px; box-shadow:var(--shadow-sm);
+    outline:none;
+  }
+  .search-wrap input:focus{border-color:var(--c-app);}
+  .hint-badge{
+    font-size:11px; color:var(--text-faint); background:var(--panel); border:1px solid var(--border);
+    padding:6px 10px; border-radius:9px; box-shadow:var(--shadow-sm);
+  }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{
+    width:392px; flex:none; border-left:1px solid var(--border); background:var(--panel);
+    display:flex; flex-direction:column; min-height:0;
+  }
+  .sidebar-scroll{overflow-y:auto; flex:1; min-height:0;}
+  .sb-section{padding:16px 18px; border-bottom:1px solid var(--border);}
+  .sb-section h2{
+    font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-faint);
+    margin:0 0 10px 0; font-weight:700; display:flex; align-items:center; justify-content:space-between;
+  }
+  .clear-btn{
+    font-size:11px; color:var(--accent); background:var(--accent-bg); border:none; border-radius:7px;
+    padding:4px 9px; cursor:pointer; font-weight:600; letter-spacing:0;
+  }
+  .clear-btn:hover{opacity:.85;}
+
+  .flow-item{
+    display:block; width:100%; text-align:left; padding:10px 12px; margin-bottom:6px; border-radius:10px;
+    border:1px solid var(--border); background:var(--panel-alt); cursor:pointer; color:var(--text);
+    transition:background .15s, border-color .15s;
+  }
+  .flow-item:hover{background:var(--c-app-bg);}
+  .flow-item.active{border-color:var(--c-app); background:var(--c-app-bg);}
+  .flow-item .fname{font-size:12.8px; font-weight:700; display:flex; align-items:center; gap:7px;}
+  .flow-item .fnum{
+    font-size:10.5px; font-weight:800; color:#fff; background:var(--c-app); border-radius:50%;
+    width:18px; height:18px; display:flex; align-items:center; justify-content:center; flex:none;
+  }
+  .flow-item .fdesc{font-size:11.3px; color:var(--text-dim); margin-top:4px; line-height:1.4;}
+
+  .steps-list{list-style:none; margin:0; padding:0;}
+  .step-row{
+    display:flex; gap:9px; padding:8px 6px; border-radius:8px; cursor:default; align-items:flex-start;
+    transition:background .12s;
+  }
+  .step-row:hover{background:var(--panel-alt);}
+  .step-num{
+    flex:none; width:20px; height:20px; border-radius:50%; background:var(--c-app-bg); color:var(--c-app);
+    font-size:10.5px; font-weight:800; display:flex; align-items:center; justify-content:center; margin-top:1px;
+  }
+  .step-body .snode{font-size:11.6px; font-weight:700; margin-bottom:1px;}
+  .step-body .saction{font-size:11.6px; color:var(--text-dim); line-height:1.42;}
+  .step-cat{display:inline-block; width:7px; height:7px; border-radius:2px; margin-right:5px;}
+
+  .details-empty{font-size:12px; color:var(--text-faint); line-height:1.6;}
+  .details-empty b{color:var(--text-dim);}
+  .stat-row{display:flex; gap:8px; margin-top:12px;}
+  .stat{flex:1; background:var(--panel-alt); border:1px solid var(--border); border-radius:10px; padding:8px 10px; text-align:center;}
+  .stat b{display:block; font-size:16px;}
+  .stat span{font-size:10px; color:var(--text-faint); text-transform:uppercase; letter-spacing:.04em;}
+
+  .comp-card .tag{
+    display:inline-block; font-size:9.5px; font-weight:800; letter-spacing:.05em; text-transform:uppercase;
+    padding:3px 8px; border-radius:6px; margin-bottom:8px;
+  }
+  .comp-card h3{margin:0 0 3px 0; font-size:16px; font-weight:750;}
+  .comp-card .sub{font-size:12px; color:var(--text-dim); margin-bottom:10px;}
+  .comp-card .desc{font-size:12.6px; line-height:1.55; color:var(--text); margin-bottom:12px;}
+  .comp-card .module-chip{
+    display:inline-block; font-size:11px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    background:var(--panel-alt); border:1px solid var(--border); padding:3px 8px; border-radius:6px; margin-bottom:10px;
+  }
+  .comp-card .files{margin:0; padding:0; list-style:none;}
+  .comp-card .files li{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:10.6px; color:var(--text-dim);
+    background:var(--panel-alt); border:1px solid var(--border); border-radius:6px; padding:5px 8px; margin-bottom:5px;
+    word-break:break-all;
+  }
+  .files-label{font-size:10.5px; color:var(--text-faint); text-transform:uppercase; letter-spacing:.05em; margin:2px 0 6px;}
+
+  /* ---------- Tooltip ---------- */
+  #tooltip{
+    position:fixed; max-width:300px; background:var(--panel); border:1px solid var(--border);
+    border-radius:11px; padding:11px 13px; box-shadow:var(--shadow-md); pointer-events:none;
+    z-index:50; opacity:0; transform:translateY(4px); transition:opacity .1s ease, transform .1s ease;
+    font-size:12px;
+  }
+  #tooltip.show{opacity:1; transform:translateY(0);}
+  #tooltip .tt-tag{font-size:9px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; margin-bottom:5px; display:inline-block;}
+  #tooltip .tt-title{font-weight:750; font-size:13px; margin-bottom:2px;}
+  #tooltip .tt-sub{color:var(--text-dim); font-size:11px; margin-bottom:6px;}
+  #tooltip .tt-desc{color:var(--text); line-height:1.5; font-size:11.5px;}
+
+  /* ---------- SVG node/edge styling ---------- */
+  .node{cursor:pointer;}
+  .node rect.card{ fill:var(--panel); stroke:var(--border); stroke-width:1.3; transition:stroke .15s, filter .15s; }
+  .node .title{ font-size:13px; font-weight:700; fill:var(--text); text-anchor:middle; dominant-baseline:middle; }
+  .node .subtitle{ font-size:10px; fill:var(--text-dim); text-anchor:middle; dominant-baseline:middle; }
+  .node .tag{ font-size:8.6px; font-weight:800; letter-spacing:.4px; }
+  .node .catdot{ }
+  .node.hovered rect.card{ filter:brightness(1.0); }
+  .node.hovered{ transform-box:fill-box; }
+  .node.dimmed{ opacity:.22; }
+  .node.flow-active rect.card{ stroke-width:2.4; }
+  .node .order-badge circle{ fill:var(--accent); }
+  .node .order-badge text{ fill:#fff; font-size:10px; font-weight:800; text-anchor:middle; dominant-baseline:middle; }
+  .node .order-badge{ opacity:0; transition:opacity .15s; }
+  .node.flow-active .order-badge{ opacity:1; }
+  .node.pulse rect.card{ filter:drop-shadow(0 0 0 rgba(0,0,0,0)); }
+
+  .edge path{ fill:none; }
+  .edge.structural path{ stroke:var(--edge-structural); stroke-width:1.4; }
+  .edge.interaction path{ stroke:var(--edge-interaction); stroke-width:1.4; stroke-dasharray:5 4; }
+  .edge.dimmed{ opacity:.12; }
+  .edge.flow-edge path{
+    stroke:var(--accent) !important; stroke-width:3 !important; stroke-dasharray:7 5 !important;
+    animation:flowdash 1s linear infinite;
+  }
+  @keyframes flowdash{ to{ stroke-dashoffset:-24; } }
+
+  @media (max-width: 900px){
+    .layout{flex-direction:column;}
+    .sidebar{width:100%; height:46vh; border-left:none; border-top:1px solid var(--border);}
+    .diagram-pane{min-height:38vh;}
+    .legend{display:none;}
+    .search-wrap input{width:150px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>InstaMaps — Architecture Diagram</h1>
+    <p>Clean Architecture, one Gradle module per feature, MVVM presentation layer. A shared Reel/TikTok link is downloaded, OCR'd, geocoded via Gemini, and deep-linked into Google Maps — entirely on-device.</p>
+  </div>
+  <div class="legend">
+    <div class="legend-group">
+      <span class="legend-item"><span class="legend-dot" style="background:var(--c-app)"></span>App</span>
+      <span class="legend-item"><span class="legend-dot" style="background:var(--c-feature)"></span>Feature</span>
+      <span class="legend-item"><span class="legend-dot" style="background:var(--c-core)"></span>Core</span>
+      <span class="legend-item"><span class="legend-dot" style="background:var(--c-external)"></span>External</span>
+    </div>
+    <div class="legend-group">
+      <span class="legend-item"><span class="legend-line"></span>Dependency / nav</span>
+      <span class="legend-item"><span class="legend-line dashed"></span>Runtime / network</span>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <div class="diagram-pane" id="diagramPane">
+    <div class="search-wrap">
+      <input id="searchInput" type="text" placeholder="Search components…" autocomplete="off">
+    </div>
+    <div class="toolbar">
+      <button id="zoomIn" title="Zoom in">+</button>
+      <button id="zoomOut" title="Zoom out">−</button>
+      <button id="zoomReset" title="Reset view">⤾</button>
+    </div>
+    <svg id="graph" viewBox="-30 0 1850 750" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <marker id="arrow-structural" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--edge-structural)"></path>
+        </marker>
+        <marker id="arrow-interaction" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--edge-interaction)"></path>
+        </marker>
+        <marker id="arrow-flow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"></path>
+        </marker>
+      </defs>
+      <g id="edgeLayer"></g>
+      <g id="nodeLayer"></g>
+    </svg>
+  </div>
+
+  <aside class="sidebar">
+    <div class="sidebar-scroll">
+      <div class="sb-section" id="flowsSection">
+        <h2>Flows <button class="clear-btn" id="clearFlowBtn" style="display:none;">Clear</button></h2>
+        <div id="flowList"></div>
+      </div>
+      <div class="sb-section" id="stepsSection" style="display:none;">
+        <h2 id="stepsTitle">Steps</h2>
+        <ol class="steps-list" id="stepsList"></ol>
+      </div>
+      <div class="sb-section" id="detailsSection">
+        <h2>Component Details</h2>
+        <div id="detailsBody"></div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<div id="tooltip"></div>
+
+<script type="application/json" id="graph-data">
+{
+  "meta": {
+    "project": "InstaMaps",
+    "repository": "neteinstein/InstaMaps",
+    "generatedFrom": "static analysis of settings.gradle.kts, module build.gradle.kts dependency graphs, source tree layout, and agents.md",
+    "generatedDate": "2026-08-04",
+    "summary": "InstaMaps receives a shared Instagram Reel or TikTok video link from the OS share sheet, downloads the video on-device, extracts the location it advertises via OCR, identifies it via the Gemini Flash API, and deep-links into Google Maps. The entire pipeline runs on-device; there is no backend server.",
+    "architectureStyle": "Clean Architecture, one Gradle module per feature, MVVM in the presentation layer",
+    "techStack": {
+      "language": "Kotlin (JVM target 17)",
+      "ui": "Jetpack Compose (Material 3)",
+      "di": "Koin",
+      "concurrency": "Kotlin Coroutines + WorkManager",
+      "persistence": "Jetpack DataStore Preferences",
+      "testing": "JUnit 4, Mockito-Kotlin, kotlinx-coroutines-test",
+      "lint": "ktlint",
+      "coverage": "Kover",
+      "minSdk": 27,
+      "compileTargetSdk": 36
+    },
+    "moduleRule": "Modules only depend downward: feature:* depends on core:common (and core:designsystem if it owns a screen). Feature modules never depend on each other directly - shared logic lives in core:common instead."
+  },
+  "nodes": [
+    { "id": "ext-share-sheet", "label": "OS Share Sheet", "subtitle": "Android / Instagram / TikTok", "category": "external", "layer": 0, "x": 1050, "y": 50,
+      "description": "Entry point of the whole app: the user taps Share on an Instagram Reel or TikTok video and picks InstaMaps from the OS share sheet, delivering the link via an ACTION_SEND intent." },
+
+    { "id": "app-application", "label": "InstaMapsApplication", "subtitle": "app · composition root", "category": "app", "layer": 1, "x": 650, "y": 170, "module": "app",
+      "files": ["app/src/main/java/org/neteinstein/instamaps/InstaMapsApplication.kt"],
+      "description": "Composition root. Starts Koin (startKoin{}) and wires every feature/core module's Koin module together in one place." },
+    { "id": "app-main-activity", "label": "MainActivity", "subtitle": "app · entry point", "category": "app", "layer": 1, "x": 1050, "y": 170, "module": "app",
+      "files": ["app/src/main/java/org/neteinstein/instamaps/presentation/MainActivity.kt"],
+      "description": "Single UI entry point. Handles launcher taps, the Instagram/TikTok share target, the result-notification deep-link trampoline into MapsLauncher, and gates the main screen on feature:permissions' readiness check (rememberAppReadiness()) - switching between feature:share, feature:history, feature:settings, and feature:instagramauth screens." },
+
+    { "id": "feature-permissions", "label": "feature:permissions", "subtitle": "Onboarding / readiness gate", "category": "feature", "layer": 2, "x": 140, "y": 320, "module": "feature:permissions",
+      "files": ["feature/permissions/src/main/java/.../presentation/PermissionsScreen.kt", "feature/permissions/src/main/java/.../presentation/PermissionsViewModel.kt", "feature/permissions/src/main/java/.../presentation/AppReadiness.kt"],
+      "description": "PermissionsScreen shown instead of the main screen whenever a requirement (Gemini API key, runtime permissions) is missing - on first launch, or any time it regresses. Re-evaluated on every recomposition/resume. No skip action; the only way past it is resolving every requirement." },
+    { "id": "feature-share", "label": "feature:share", "subtitle": "Share pipeline orchestrator", "category": "feature", "layer": 2, "x": 360, "y": 320, "module": "feature:share",
+      "files": ["feature/share/src/main/java/.../presentation/ShareViewModel.kt", "feature/share/src/main/java/.../work/ProcessSharedUrlWorker.kt", "feature/share/src/main/java/.../presentation/ShareScreen.kt"],
+      "description": "Parses the shared URL and orchestrates the video-processing -> geocoding pipeline via a WorkManager CoroutineWorker (ProcessSharedUrlWorker) so it survives backgrounding. Drives the animated ShareScreen UI, fires a result notification deep-linking to the top match, records every outcome to core:history, and handles AuthRequired retries after an Instagram login. The central orchestrator - feature modules never talk to each other directly, so this module is the hub that calls videoprocessing, geocoding and maps in turn." },
+    { "id": "feature-videoprocessing", "label": "feature:videoprocessing", "subtitle": "Download, OCR, entity extraction", "category": "feature", "layer": 2, "x": 580, "y": 320, "module": "feature:videoprocessing",
+      "files": ["feature/videoprocessing/src/main/java/.../data/YtDlpVideoDownloadRepository.kt", "feature/videoprocessing/src/main/java/.../data/MediaMetadataRetrieverFrameExtractor.kt", "feature/videoprocessing/src/main/java/.../domain/CollectAllTextUseCase.kt"],
+      "description": "Downloads the shared video (yt-dlp), extracts frames with MediaMetadataRetriever (OPTION_CLOSEST_SYNC, scaled decode), OCRs them with ML Kit Text Recognition + Entity Extraction, and turns raw text into LocationCandidates. Attaches the persisted Instagram session cookie to downloads when one is saved, and classifies yt-dlp failures as AppError.AuthenticationRequired only on Instagram hosts." },
+    { "id": "feature-geocoding", "label": "feature:geocoding", "subtitle": "Location resolution", "category": "feature", "layer": 2, "x": 800, "y": 320, "module": "feature:geocoding",
+      "files": ["feature/geocoding/src/main/java/.../domain/ResolveLocationUseCase.kt", "feature/geocoding/src/main/java/.../data/GeminiLocationRepository.kt"],
+      "description": "ResolveLocationUseCase, backed by the Gemini Flash REST API (GeminiLocationRepository). Sends all collected text (caption + OCR) to Gemini with a location-identification prompt and returns every place it identifies, ranked most-to-least likely, as List<ResolvedLocation>." },
+    { "id": "feature-maps", "label": "feature:maps", "subtitle": "Deep link builder / launcher", "category": "feature", "layer": 2, "x": 1020, "y": 320, "module": "feature:maps",
+      "files": ["feature/maps/src/main/java/.../domain/BuildMapsDeepLinkUseCase.kt", "feature/maps/src/main/java/.../MapsLauncher.kt"],
+      "description": "Builds the Google Maps deep link (BuildMapsDeepLinkUseCase) and launches it (MapsLauncher), with a browser fallback if the Maps app isn't installed." },
+    { "id": "feature-settings", "label": "feature:settings", "subtitle": "Settings screen", "category": "feature", "layer": 2, "x": 1240, "y": 320, "module": "feature:settings",
+      "files": ["feature/settings/src/main/java/.../presentation/SettingsScreen.kt", "feature/settings/src/main/java/.../presentation/SettingsViewModel.kt"],
+      "description": "Settings screen: Gemini API key entry with Save -> persist -> validate feedback (spinner then green/red), permission status rows with Grant/Open-Settings actions, an 'Update to latest' button, a 'Test a link' field that runs the full pipeline without a real share, and a 'Language' section deep-linking into per-app language settings." },
+    { "id": "feature-instagramauth", "label": "feature:instagramauth", "subtitle": "Instagram login (WebView)", "category": "feature", "layer": 2, "x": 1460, "y": 320, "module": "feature:instagramauth",
+      "files": ["feature/instagramauth/src/main/java/.../presentation/InstagramLoginScreen.kt", "feature/instagramauth/src/main/java/.../presentation/InstagramLoginViewModel.kt"],
+      "description": "InstagramLoginScreen: a WebView pointed directly at Instagram's own login page. InstaMaps never sees the entered password - only detects the resulting sessionid cookie via CookieManager, then hands it to core:instagramauth to persist." },
+    { "id": "feature-history", "label": "feature:history", "subtitle": "History screen", "category": "feature", "layer": 2, "x": 1680, "y": 320, "module": "feature:history",
+      "files": ["feature/history/src/main/java/.../presentation/HistoryScreen.kt", "feature/history/src/main/java/.../presentation/HistoryViewModel.kt"],
+      "description": "HistoryRoute/HistoryViewModel lists core:history's last-50 entries newest-first, each tappable to reopen the original video or open the top-ranked found location in Google Maps." },
+
+    { "id": "core-common", "label": "core:common", "subtitle": "Shared primitives", "category": "core", "layer": 3, "x": 100, "y": 480, "module": "core:common",
+      "files": ["core/common/src/main/java/.../AppError.kt", "core/common/src/main/java/.../DispatcherProvider.kt", "core/common/src/main/java/.../LatLng.kt", "core/common/src/main/java/.../SafeCall.kt"],
+      "description": "Shared primitives used across every module: AppError, DispatcherProvider (so tests can inject a test dispatcher), LatLng, safeCall(). The only module every other module in the app is allowed to depend on unconditionally." },
+    { "id": "core-designsystem", "label": "core:designsystem", "subtitle": "Compose theme & components", "category": "core", "layer": 3, "x": 360, "y": 480, "module": "core:designsystem",
+      "description": "Shared Compose theme/typography plus reusable components: PrimaryButton (tone: DEFAULT/SUCCESS/ERROR, loading state), LoadingIndicator, ErrorMessage, WarningBanner (tone: WARNING/INFO)." },
+    { "id": "core-settings", "label": "core:settings", "subtitle": "Gemini API key store", "category": "core", "layer": 3, "x": 620, "y": 480, "module": "core:settings",
+      "files": ["core/settings/src/main/java/.../data/DataStoreAppSettingsRepository.kt", "core/settings/src/main/java/.../data/HttpGeminiApiKeyValidator.kt"],
+      "description": "AppSettingsRepository persists the user-entered Gemini API key in DataStore Preferences (covered by Auto Backup). Also owns GeminiApiKeyValidator / ValidateGeminiApiKeyUseCase - HttpGeminiApiKeyValidator hits Gemini's lightweight models.list endpoint rather than generateContent, so checking a key costs no generation quota." },
+    { "id": "core-permissions", "label": "core:permissions", "subtitle": "Runtime permission state", "category": "core", "layer": 3, "x": 875, "y": 480, "module": "core:permissions",
+      "files": ["core/permissions/src/main/java/.../RuntimePermissions.kt"],
+      "description": "requiredRuntimePermissions() / rememberRuntimePermissionState() - single source of truth for which runtime (dangerous) permissions InstaMaps needs (currently just POST_NOTIFICATIONS on API 33+) and their live granted/denied/permanently-denied status, re-checked on every ON_RESUME." },
+    { "id": "core-instagramauth", "label": "core:instagramauth", "subtitle": "Encrypted session store", "category": "core", "layer": 3, "x": 1135, "y": 480, "module": "core:instagramauth",
+      "files": ["core/instagramauth/src/main/java/.../data/AndroidKeystoreInstagramSessionCipher.kt", "core/instagramauth/src/main/java/.../data/EncryptedInstagramAuthRepository.kt"],
+      "description": "InstagramAuthRepository persists the Instagram session cookie captured by feature:instagramauth's WebView login, encrypted with an AndroidKeystore-backed AES-256-GCM key (AndroidKeystoreInstagramSessionCipher) before it touches DataStore. Deliberately excluded from Auto Backup/device transfer - the Keystore key never leaves the device, so a restored file alone would be undecryptable." },
+    { "id": "core-history", "label": "core:history", "subtitle": "Share history store", "category": "core", "layer": 3, "x": 1390, "y": 480, "module": "core:history",
+      "files": ["core/history/src/main/java/.../data/DataStoreHistoryRepository.kt", "core/history/src/main/java/.../domain/RecordHistoryEntryUseCase.kt"],
+      "description": "HistoryRepository / ObserveHistoryUseCase / RecordHistoryEntryUseCase - persists the last 50 shared links (MAX_HISTORY_ENTRIES) plus whichever locations were found, as one JSON-array string in its own DataStore Preferences file. Defines its own minimal HistoryLocation rather than depending on feature:geocoding's ResolvedLocation, since core modules never depend on feature modules." },
+    { "id": "core-update", "label": "core:update", "subtitle": "GitHub release updater", "category": "core", "layer": 3, "x": 1650, "y": 480, "module": "core:update",
+      "files": ["core/update/src/main/java/.../data/GitHubUpdateRepository.kt", "core/update/src/main/java/.../AppUpdateInstaller.kt", "core/update/src/main/java/.../UpdateApkCleanupReceiver.kt"],
+      "description": "UpdateRepository / CheckForUpdateUseCase / DownloadAppUpdateUseCase checks GitHub Releases for a build newer than the installed one (VersionComparator.isNewerVersion, numeric per-segment) and downloads its APK to cacheDir/updates/. AppUpdateInstaller hands it to the system Package Installer via a FileProvider URI; UpdateApkCleanupReceiver (listening for ACTION_MY_PACKAGE_REPLACED) deletes the cached APK once installed." },
+
+    { "id": "ext-ytdlp", "label": "yt-dlp / Video Host", "subtitle": "youtubedl-android", "category": "external", "layer": 4, "x": 60, "y": 660,
+      "description": "Downloads the shared video via youtubedl-android, forced to -f \"bv*+ba/b\" -S \"res:480\" - a format sort (not filter) so it still works on Instagram Reels/TikTok's near-universally portrait video." },
+    { "id": "ext-mlkit", "label": "Google ML Kit", "subtitle": "On-device OCR", "category": "external", "layer": 4, "x": 264, "y": 660,
+      "description": "On-device Text Recognition + Entity Extraction. Runs entirely on-device - no frame or text data leaves the phone for OCR." },
+    { "id": "ext-gemini", "label": "Gemini Flash API", "subtitle": "gemini-flash-latest", "category": "external", "layer": 4, "x": 468, "y": 660,
+      "description": "Google's Gemini Flash REST API, called via raw HttpURLConnection + org.json (no SDK dependency), using the gemini-flash-latest model alias. Used both to identify locations from collected text (feature:geocoding) and to validate a saved key via GET v1beta/models (core:settings) at no generation cost." },
+    { "id": "ext-googlemaps", "label": "Google Maps", "subtitle": "Deep link target", "category": "external", "layer": 4, "x": 671, "y": 660,
+      "description": "Receives the geo: / maps deep link built by feature:maps; MapsLauncher falls back to a browser URL if the Maps app isn't installed." },
+    { "id": "ext-github", "label": "GitHub Releases API", "subtitle": "Unauthenticated REST", "category": "external", "layer": 4, "x": 875, "y": 660,
+      "description": "Unauthenticated GET /repos/neteinstein/InstaMaps/releases/latest, polled by core:update to detect a build newer than the one installed." },
+    { "id": "ext-packageinstaller", "label": "Android Package Installer", "subtitle": "System component", "category": "external", "layer": 4, "x": 1079, "y": 660,
+      "description": "System component that installs the downloaded APK via a FileProvider content:// URI (REQUEST_INSTALL_PACKAGES), then broadcasts ACTION_MY_PACKAGE_REPLACED once installation finishes - delivered even if the app's process was killed during install." },
+    { "id": "ext-instagramweb", "label": "Instagram Login Page", "subtitle": "instagram.com", "category": "external", "layer": 4, "x": 1283, "y": 660,
+      "description": "Instagram's own login page, loaded directly inside a WebView. InstaMaps never sees the entered password - only the resulting sessionid cookie once login succeeds." },
+    { "id": "ext-keystore", "label": "Android Keystore", "subtitle": "Hardware-backed keys", "category": "external", "layer": 4, "x": 1487, "y": 660,
+      "description": "Hardware-backed key store providing the AES-256-GCM key AndroidKeystoreInstagramSessionCipher uses to encrypt the Instagram session cookie at rest. The key itself never leaves the device." },
+    { "id": "ext-datastore", "label": "Jetpack DataStore", "subtitle": "Preferences storage", "category": "external", "layer": 4, "x": 1690, "y": 660,
+      "description": "On-device Preferences storage. core:settings, core:instagramauth, and core:history each persist to their own qualifier-bound DataStore<Preferences> file - unqualified bindings would silently shadow each other under Koin." }
+  ],
+  "edges": [
+    { "id": "e1", "source": "app-main-activity", "target": "feature-permissions", "kind": "navigation", "label": "shows readiness gate" },
+    { "id": "e2", "source": "app-main-activity", "target": "feature-share", "kind": "navigation", "label": "shows main screen" },
+    { "id": "e3", "source": "app-main-activity", "target": "feature-settings", "kind": "navigation", "label": "opens Settings" },
+    { "id": "e4", "source": "app-main-activity", "target": "feature-instagramauth", "kind": "navigation", "label": "opens login" },
+    { "id": "e5", "source": "app-main-activity", "target": "feature-history", "kind": "navigation", "label": "opens History" },
+    { "id": "e6", "source": "app-main-activity", "target": "feature-maps", "kind": "dependency", "label": "notification deep-link trampoline" },
+    { "id": "e7", "source": "app-application", "target": "core-common", "kind": "dependency", "label": "starts Koin, wires every module" },
+    { "id": "e8", "source": "ext-share-sheet", "target": "app-main-activity", "kind": "runtime", "label": "ACTION_SEND intent" },
+    { "id": "e55", "source": "app-application", "target": "app-main-activity", "kind": "lifecycle", "label": "Application.onCreate precedes any Activity" },
+
+    { "id": "e9", "source": "feature-geocoding", "target": "core-common", "kind": "dependency" },
+    { "id": "e10", "source": "feature-geocoding", "target": "core-settings", "kind": "dependency" },
+    { "id": "e11", "source": "feature-geocoding", "target": "feature-maps", "kind": "dependency" },
+    { "id": "e12", "source": "feature-history", "target": "core-common", "kind": "dependency" },
+    { "id": "e13", "source": "feature-history", "target": "core-designsystem", "kind": "dependency" },
+    { "id": "e14", "source": "feature-history", "target": "core-history", "kind": "dependency" },
+    { "id": "e15", "source": "feature-history", "target": "feature-maps", "kind": "dependency" },
+    { "id": "e16", "source": "feature-instagramauth", "target": "core-common", "kind": "dependency" },
+    { "id": "e17", "source": "feature-instagramauth", "target": "core-designsystem", "kind": "dependency" },
+    { "id": "e18", "source": "feature-instagramauth", "target": "core-instagramauth", "kind": "dependency" },
+    { "id": "e19", "source": "feature-maps", "target": "core-common", "kind": "dependency" },
+    { "id": "e20", "source": "feature-permissions", "target": "core-common", "kind": "dependency" },
+    { "id": "e21", "source": "feature-permissions", "target": "core-designsystem", "kind": "dependency" },
+    { "id": "e22", "source": "feature-permissions", "target": "core-settings", "kind": "dependency", "label": "checks API key configured" },
+    { "id": "e23", "source": "feature-permissions", "target": "core-permissions", "kind": "dependency", "label": "checks runtime permissions" },
+    { "id": "e24", "source": "feature-settings", "target": "core-common", "kind": "dependency" },
+    { "id": "e25", "source": "feature-settings", "target": "core-designsystem", "kind": "dependency" },
+    { "id": "e26", "source": "feature-settings", "target": "core-settings", "kind": "dependency", "label": "save / validate API key" },
+    { "id": "e27", "source": "feature-settings", "target": "core-permissions", "kind": "dependency", "label": "permission status rows" },
+    { "id": "e28", "source": "feature-settings", "target": "core-update", "kind": "dependency", "label": "check / download update" },
+    { "id": "e29", "source": "feature-share", "target": "core-common", "kind": "dependency" },
+    { "id": "e30", "source": "feature-share", "target": "core-designsystem", "kind": "dependency" },
+    { "id": "e31", "source": "feature-share", "target": "core-instagramauth", "kind": "dependency", "label": "AuthRequired detection" },
+    { "id": "e32", "source": "feature-share", "target": "core-history", "kind": "dependency", "label": "record outcome" },
+    { "id": "e33", "source": "feature-share", "target": "feature-videoprocessing", "kind": "dependency", "label": "download + OCR" },
+    { "id": "e34", "source": "feature-share", "target": "feature-geocoding", "kind": "dependency", "label": "resolve location" },
+    { "id": "e35", "source": "feature-share", "target": "feature-maps", "kind": "dependency", "label": "open top match" },
+    { "id": "e36", "source": "feature-videoprocessing", "target": "core-common", "kind": "dependency" },
+    { "id": "e37", "source": "feature-videoprocessing", "target": "core-instagramauth", "kind": "dependency", "label": "attach session cookie" },
+
+    { "id": "e38", "source": "core-designsystem", "target": "core-common", "kind": "dependency" },
+    { "id": "e39", "source": "core-history", "target": "core-common", "kind": "dependency" },
+    { "id": "e40", "source": "core-instagramauth", "target": "core-common", "kind": "dependency" },
+    { "id": "e41", "source": "core-settings", "target": "core-common", "kind": "dependency" },
+    { "id": "e42", "source": "core-update", "target": "core-common", "kind": "dependency" },
+
+    { "id": "e43", "source": "feature-videoprocessing", "target": "ext-ytdlp", "kind": "runtime", "label": "download video" },
+    { "id": "e44", "source": "feature-videoprocessing", "target": "ext-mlkit", "kind": "runtime", "label": "OCR + entity extraction" },
+    { "id": "e45", "source": "feature-geocoding", "target": "ext-gemini", "kind": "network", "label": "identify location" },
+    { "id": "e46", "source": "core-settings", "target": "ext-gemini", "kind": "network", "label": "validate API key" },
+    { "id": "e47", "source": "feature-maps", "target": "ext-googlemaps", "kind": "runtime", "label": "open deep link" },
+    { "id": "e48", "source": "core-update", "target": "ext-github", "kind": "network", "label": "check latest release" },
+    { "id": "e49", "source": "core-update", "target": "ext-packageinstaller", "kind": "runtime", "label": "install APK" },
+    { "id": "e50", "source": "feature-instagramauth", "target": "ext-instagramweb", "kind": "runtime", "label": "WebView login" },
+    { "id": "e51", "source": "core-instagramauth", "target": "ext-keystore", "kind": "runtime", "label": "AES-256-GCM key" },
+    { "id": "e52", "source": "core-settings", "target": "ext-datastore", "kind": "runtime", "label": "persist API key" },
+    { "id": "e53", "source": "core-instagramauth", "target": "ext-datastore", "kind": "runtime", "label": "persist encrypted session" },
+    { "id": "e54", "source": "core-history", "target": "ext-datastore", "kind": "runtime", "label": "persist history JSON" }
+  ],
+  "flows": [
+    {
+      "id": "flow-main-pipeline",
+      "name": "Share → Location → Maps (Main Pipeline)",
+      "description": "The core end-to-end journey: a shared Reel/TikTok link becomes a location opened in Google Maps.",
+      "steps": [
+        { "order": 1, "node": "ext-share-sheet", "action": "User shares an Instagram Reel or TikTok link to InstaMaps from the OS share sheet." },
+        { "order": 2, "node": "app-main-activity", "action": "Receives the ACTION_SEND intent and checks readiness before routing to the share screen." },
+        { "order": 3, "node": "feature-share", "action": "ShareViewModel parses the URL and enqueues ProcessSharedUrlWorker (WorkManager) so the pipeline survives backgrounding." },
+        { "order": 4, "node": "feature-videoprocessing", "action": "Downloads the video." },
+        { "order": 5, "node": "ext-ytdlp", "action": "yt-dlp fetches the video, capped at ~480p on the smallest dimension for a fast on-device decode." },
+        { "order": 6, "node": "feature-videoprocessing", "action": "Extracts frames (MediaMetadataRetriever) and feeds them through OCR." },
+        { "order": 7, "node": "ext-mlkit", "action": "On-device ML Kit Text Recognition and Entity Extraction turn frame pixels into candidate text." },
+        { "order": 8, "node": "feature-videoprocessing", "action": "Collects all text (caption + OCR) into location candidates." },
+        { "order": 9, "node": "feature-share", "action": "Hands the collected text to feature:geocoding for identification." },
+        { "order": 10, "node": "feature-geocoding", "action": "ResolveLocationUseCase sends the text to Gemini." },
+        { "order": 11, "node": "ext-gemini", "action": "Gemini Flash identifies every place the video is about, ranked most-to-least likely." },
+        { "order": 12, "node": "feature-geocoding", "action": "Parses the response into an ordered List<ResolvedLocation>." },
+        { "order": 13, "node": "feature-share", "action": "Receives the ranked locations, updates ShareUiState, and fires a result notification." },
+        { "order": 14, "node": "core-history", "action": "RecordHistoryEntryUseCase persists the outcome (found / not-found / failed)." },
+        { "order": 15, "node": "feature-share", "action": "User (or the notification tap) picks the top-ranked match." },
+        { "order": 16, "node": "feature-maps", "action": "BuildMapsDeepLinkUseCase builds the Google Maps deep link; MapsLauncher opens it." },
+        { "order": 17, "node": "ext-googlemaps", "action": "Google Maps opens directly on the identified location." }
+      ]
+    },
+    {
+      "id": "flow-onboarding-gate",
+      "name": "Onboarding / Readiness Gate",
+      "description": "What happens on first launch, or any time a requirement (API key, permissions) regresses.",
+      "steps": [
+        { "order": 1, "node": "app-application", "action": "InstaMapsApplication starts Koin and wires every feature/core module together." },
+        { "order": 2, "node": "app-main-activity", "action": "On launch, checks feature:permissions' readiness via rememberAppReadiness()." },
+        { "order": 3, "node": "feature-permissions", "action": "AppReadiness starts computing whether every requirement is satisfied." },
+        { "order": 4, "node": "core-permissions", "action": "Reports live granted/denied status for runtime permissions (POST_NOTIFICATIONS on API 33+)." },
+        { "order": 5, "node": "feature-permissions", "action": "Combines that with the API key check." },
+        { "order": 6, "node": "core-settings", "action": "IsGeminiApiKeyConfiguredUseCase reports whether a Gemini key has been saved." },
+        { "order": 7, "node": "feature-permissions", "action": "Not ready: shows PermissionsScreen listing every missing requirement with why it's needed." },
+        { "order": 8, "node": "app-main-activity", "action": "User taps the API key card's CTA; MainActivity opens the Settings screen." },
+        { "order": 9, "node": "feature-settings", "action": "User pastes a Gemini API key and taps Save." },
+        { "order": 10, "node": "core-settings", "action": "SaveGeminiApiKeyUseCase persists the key to DataStore." },
+        { "order": 11, "node": "feature-settings", "action": "Save confirmed; user navigates back." },
+        { "order": 12, "node": "app-main-activity", "action": "Returns to the readiness gate." },
+        { "order": 13, "node": "feature-permissions", "action": "Re-evaluates readiness on recomposition/resume - now ready." },
+        { "order": 14, "node": "app-main-activity", "action": "Readiness flips to true; swaps PermissionsScreen for feature:share's main screen automatically." }
+      ]
+    },
+    {
+      "id": "flow-settings-validate",
+      "name": "Save & Validate Gemini API Key",
+      "description": "Pressing Save on the Settings screen always persists the key, then checks it actually works.",
+      "steps": [
+        { "order": 1, "node": "feature-settings", "action": "User taps Save next to the API key field." },
+        { "order": 2, "node": "core-settings", "action": "SaveGeminiApiKeyUseCase persists the key to DataStore Preferences immediately." },
+        { "order": 3, "node": "ext-datastore", "action": "Key is written to the app's Preferences file (covered by Auto Backup)." },
+        { "order": 4, "node": "core-settings", "action": "ValidateGeminiApiKeyUseCase runs regardless of the save result, purely for feedback." },
+        { "order": 5, "node": "ext-gemini", "action": "HttpGeminiApiKeyValidator calls GET v1beta/models - costs no generation quota." },
+        { "order": 6, "node": "core-settings", "action": "classifyResponseCode() maps the HTTP status to a validity result." },
+        { "order": 7, "node": "feature-settings", "action": "Save button shows a spinner while in flight, then turns green or red - red is a non-blocking warning only." }
+      ]
+    },
+    {
+      "id": "flow-instagram-login",
+      "name": "Instagram Login & Session Persistence",
+      "description": "Optional login that improves download reliability without InstaMaps ever seeing the password.",
+      "steps": [
+        { "order": 1, "node": "feature-share", "action": "User taps the dismissible 'Connect Instagram' banner on the main screen." },
+        { "order": 2, "node": "app-main-activity", "action": "Routes to the Instagram login screen." },
+        { "order": 3, "node": "feature-instagramauth", "action": "InstagramLoginScreen loads a WebView pointed at Instagram's real login page." },
+        { "order": 4, "node": "ext-instagramweb", "action": "User logs in directly on Instagram's own page - InstaMaps never sees the password." },
+        { "order": 5, "node": "feature-instagramauth", "action": "CookieManager detects the resulting sessionid cookie once login succeeds." },
+        { "order": 6, "node": "core-instagramauth", "action": "SaveInstagramSessionUseCase takes over persistence." },
+        { "order": 7, "node": "ext-keystore", "action": "AndroidKeystoreInstagramSessionCipher encrypts the cookie with a hardware-backed AES-256-GCM key." },
+        { "order": 8, "node": "core-instagramauth", "action": "Encrypted bytes are ready to persist." },
+        { "order": 9, "node": "ext-datastore", "action": "The encrypted session is written to its own DataStore file - excluded from Auto Backup/device transfer." },
+        { "order": 10, "node": "core-instagramauth", "action": "Session now available via ObserveInstagramAuthStateUseCase." },
+        { "order": 11, "node": "feature-instagramauth", "action": "Login screen reports success." },
+        { "order": 12, "node": "app-main-activity", "action": "Returns to the main share screen." },
+        { "order": 13, "node": "feature-share", "action": "If a video was pending an AuthRequired retry, ShareViewModel retries it automatically." },
+        { "order": 14, "node": "feature-videoprocessing", "action": "YtDlpVideoDownloadRepository attaches the saved cookie to future downloads to improve reliability." }
+      ]
+    },
+    {
+      "id": "flow-history",
+      "name": "History Recording & Review",
+      "description": "Every share outcome is recorded, and the History screen lets a user revisit or re-open it.",
+      "steps": [
+        { "order": 1, "node": "feature-share", "action": "ProcessSharedUrlWorker reaches a terminal outcome (found, not-found, or failed)." },
+        { "order": 2, "node": "core-history", "action": "RecordHistoryEntryUseCase appends the entry (best-effort - never masks the real pipeline result)." },
+        { "order": 3, "node": "ext-datastore", "action": "Entry is written into a single JSON-array string, trimmed to the last 50 (MAX_HISTORY_ENTRIES)." },
+        { "order": 4, "node": "core-history", "action": "History file now includes the new entry." },
+        { "order": 5, "node": "feature-share", "action": "Worker completes; result notification/UI update fires independently." },
+        { "order": 6, "node": "app-main-activity", "action": "User later taps the History icon next to Settings." },
+        { "order": 7, "node": "feature-history", "action": "HistoryViewModel loads the screen." },
+        { "order": 8, "node": "core-history", "action": "ObserveHistoryUseCase exposes the stored entries as a flow." },
+        { "order": 9, "node": "ext-datastore", "action": "Reads the JSON-array string back." },
+        { "order": 10, "node": "core-history", "action": "Deserializes it into HistoryEntry objects, newest-first." },
+        { "order": 11, "node": "feature-history", "action": "Renders the list; user taps an entry to reopen the video or its top match." },
+        { "order": 12, "node": "feature-maps", "action": "BuildMapsDeepLinkUseCase builds the deep link for the top-ranked location on that entry." },
+        { "order": 13, "node": "ext-googlemaps", "action": "Opens directly on that location." }
+      ]
+    },
+    {
+      "id": "flow-app-update",
+      "name": "In-App Update Check & Install",
+      "description": "Installing newer builds straight from GitHub Releases, without the Play Store.",
+      "steps": [
+        { "order": 1, "node": "app-main-activity", "action": "User opens the Settings screen." },
+        { "order": 2, "node": "feature-settings", "action": "Taps 'Update to latest' once a newer build is detected." },
+        { "order": 3, "node": "core-update", "action": "CheckForUpdateUseCase asks GitHubUpdateRepository for the latest release." },
+        { "order": 4, "node": "ext-github", "action": "Unauthenticated GET /repos/neteinstein/InstaMaps/releases/latest." },
+        { "order": 5, "node": "core-update", "action": "VersionComparator.isNewerVersion does a numeric, per-segment comparison against the installed versionName." },
+        { "order": 6, "node": "core-update", "action": "DownloadAppUpdateUseCase downloads the release's .apk asset to context.cacheDir/updates/." },
+        { "order": 7, "node": "core-update", "action": "AppUpdateInstaller checks the 'install unknown apps' permission, then hands the APK to the system installer via a FileProvider content:// URI." },
+        { "order": 8, "node": "ext-packageinstaller", "action": "System Package Installer installs the APK." },
+        { "order": 9, "node": "ext-packageinstaller", "action": "Once done, broadcasts ACTION_MY_PACKAGE_REPLACED - delivered even if the app's process was killed during install." },
+        { "order": 10, "node": "core-update", "action": "UpdateApkCleanupReceiver catches that broadcast and calls ClearDownloadedUpdateUseCase to delete the cached APK." }
+      ]
+    }
+  ]
+}
+
+</script>
+
+<script>
+(function(){
+  "use strict";
+  const DATA = JSON.parse(document.getElementById('graph-data').textContent);
+  const NODES = DATA.nodes, EDGES = DATA.edges, FLOWS = DATA.flows;
+  const nodeById = new Map(NODES.map(n => [n.id, n]));
+
+  const NODE_W = 185, NODE_H = 68;
+  const CAT_LABEL = { app:'APP', feature:'FEATURE', core:'CORE', external:'EXTERNAL' };
+  const CAT_VAR = { app:'--c-app', feature:'--c-feature', core:'--c-core', external:'--c-external' };
+  const CAT_BG_VAR = { app:'--c-app-bg', feature:'--c-feature-bg', core:'--c-core-bg', external:'--c-external-bg' };
+
+  const svg = document.getElementById('graph');
+  const edgeLayer = document.getElementById('edgeLayer');
+  const nodeLayer = document.getElementById('nodeLayer');
+  const tooltip = document.getElementById('tooltip');
+  const SVGNS = 'http://www.w3.org/2000/svg';
+
+  function el(tag, attrs, parent){
+    const e = document.createElementNS(SVGNS, tag);
+    if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  function fitText(textEl, maxWidth){
+    try{
+      const len = textEl.getComputedTextLength();
+      if (len > maxWidth){
+        textEl.setAttribute('textLength', maxWidth);
+        textEl.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+      }
+    }catch(e){ /* ignore in non-rendered contexts */ }
+  }
+
+  function shortLabel(node){
+    return node.label.replace(/^feature:/, '').replace(/^core:/, '');
+  }
+
+  // ---------- Edge geometry ----------
+  function edgeGeometry(edge){
+    const a = nodeById.get(edge.source), b = nodeById.get(edge.target);
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const ux = dx / dist, uy = dy / dist;
+    const PAD = 40;
+    const x1 = a.x + ux * PAD, y1 = a.y + uy * PAD;
+    const x2 = b.x - ux * PAD, y2 = b.y - uy * PAD;
+    if (Math.abs(dy) < 20 && Math.abs(dx) > 20){
+      // same-row hub edge: arc upward into the empty gap above the row
+      const offset = Math.min(65, Math.max(25, dist * 0.15));
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - offset;
+      return { d: `M ${x1},${y1} Q ${mx},${my} ${x2},${y2}` };
+    }
+    return { d: `M ${x1},${y1} L ${x2},${y2}` };
+  }
+
+  function edgeKindClass(kind){
+    return (kind === 'network' || kind === 'runtime') ? 'interaction' : 'structural';
+  }
+
+  // ---------- Render edges ----------
+  const edgeEls = new Map();
+  EDGES.forEach(edge => {
+    const cls = edgeKindClass(edge.kind);
+    const g = el('g', { class: `edge ${cls}`, 'data-id': edge.id, 'data-source': edge.source, 'data-target': edge.target }, edgeLayer);
+    const path = el('path', {
+      d: edgeGeometry(edge).d,
+      'marker-end': cls === 'interaction' ? 'url(#arrow-interaction)' : 'url(#arrow-structural)'
+    }, g);
+    edgeEls.set(edge.id, { g, path, edge });
+  });
+
+  // ---------- Render nodes ----------
+  const nodeEls = new Map();
+  NODES.forEach(node => {
+    const g = el('g', { class: `node cat-${node.category}`, 'data-id': node.id, transform: `translate(${node.x},${node.y})` }, nodeLayer);
+    const catVar = CAT_VAR[node.category];
+
+    el('rect', { class:'card', x:-NODE_W/2, y:-NODE_H/2, width:NODE_W, height:NODE_H, rx:14 }, g);
+    el('rect', { x:-NODE_W/2, y:-NODE_H/2, width:5, height:NODE_H, rx:2.5, fill:`var(${catVar})`, opacity:0.85 }, g);
+
+    const tag = el('text', { class:'tag', x:-NODE_W/2+14, y:-NODE_H/2+13, fill:`var(${catVar})` }, g);
+    tag.textContent = CAT_LABEL[node.category];
+
+    const title = el('text', { class:'title', x:0, y:2 }, g);
+    title.textContent = shortLabel(node);
+
+    const sub = el('text', { class:'subtitle', x:0, y:20 }, g);
+    sub.textContent = node.subtitle || '';
+
+    const badge = el('g', { class:'order-badge' }, g);
+    el('circle', { cx: NODE_W/2 - 13, cy: -NODE_H/2 + 13, r: 10 }, badge);
+    const badgeText = el('text', { x: NODE_W/2 - 13, y: -NODE_H/2 + 14 }, badge);
+    badgeText.textContent = '';
+
+    fitText(title, NODE_W - 22);
+    fitText(sub, NODE_W - 24);
+
+    nodeEls.set(node.id, { g, node, badgeText });
+
+    g.addEventListener('mouseenter', (e) => { g.classList.add('hovered'); showTooltip(node, e); });
+    g.addEventListener('mousemove', (e) => { positionTooltip(e); });
+    g.addEventListener('mouseleave', () => { g.classList.remove('hovered'); hideTooltip(); });
+    g.addEventListener('click', (e) => { e.stopPropagation(); selectComponent(node.id); });
+  });
+
+  // ---------- Tooltip ----------
+  function showTooltip(node, evt){
+    const catVar = CAT_VAR[node.category], bgVar = CAT_BG_VAR[node.category];
+    tooltip.innerHTML = `
+      <span class="tt-tag" style="color:var(${catVar}); background:var(${bgVar}); padding:2px 7px; border-radius:5px;">${CAT_LABEL[node.category]}</span>
+      <div class="tt-title">${node.label}</div>
+      ${node.subtitle ? `<div class="tt-sub">${node.subtitle}</div>` : ''}
+      <div class="tt-desc">${node.description}</div>
+    `;
+    tooltip.classList.add('show');
+    positionTooltip(evt);
+  }
+  function positionTooltip(evt){
+    const pad = 16;
+    let x = evt.clientX + pad, y = evt.clientY + pad;
+    tooltip.style.left = x + 'px';
+    tooltip.style.top = y + 'px';
+    requestAnimationFrame(() => {
+      const r = tooltip.getBoundingClientRect();
+      if (r.right > window.innerWidth - 8) x = evt.clientX - r.width - pad;
+      if (r.bottom > window.innerHeight - 8) y = evt.clientY - r.height - pad;
+      tooltip.style.left = Math.max(8, x) + 'px';
+      tooltip.style.top = Math.max(8, y) + 'px';
+    });
+  }
+  function hideTooltip(){ tooltip.classList.remove('show'); }
+
+  // ---------- Component details panel ----------
+  const detailsBody = document.getElementById('detailsBody');
+  let selectedNodeId = null;
+
+  function renderOverview(){
+    detailsBody.innerHTML = `
+      <div class="details-empty">Click any component in the diagram to see its details here, or hover for a quick tooltip. Select a flow above to trace a full request path.</div>
+      <div class="stat-row">
+        <div class="stat"><b>${NODES.length}</b><span>Components</span></div>
+        <div class="stat"><b>${EDGES.length}</b><span>Connections</span></div>
+        <div class="stat"><b>${FLOWS.length}</b><span>Flows</span></div>
+      </div>
+    `;
+  }
+
+  function selectComponent(id){
+    selectedNodeId = id;
+    const node = nodeById.get(id);
+    const catVar = CAT_VAR[node.category], bgVar = CAT_BG_VAR[node.category];
+    let filesHtml = '';
+    if (node.files && node.files.length){
+      filesHtml = `<div class="files-label">Key files</div><ul class="files">` +
+        node.files.map(f => `<li>${f}</li>`).join('') + `</ul>`;
+    }
+    const moduleHtml = node.module ? `<span class="module-chip">${node.module}</span><br>` : '';
+    detailsBody.innerHTML = `
+      <div class="comp-card">
+        <span class="tag" style="color:var(${catVar}); background:var(${bgVar});">${CAT_LABEL[node.category]}</span>
+        <h3>${node.label}</h3>
+        ${node.subtitle ? `<div class="sub">${node.subtitle}</div>` : ''}
+        ${moduleHtml}
+        <div class="desc">${node.description}</div>
+        ${filesHtml}
+      </div>
+    `;
+  }
+
+  svg.addEventListener('click', () => { selectedNodeId = null; renderOverview(); });
+  renderOverview();
+
+  // ---------- Flow highlighting ----------
+  const flowListEl = document.getElementById('flowList');
+  const stepsSection = document.getElementById('stepsSection');
+  const stepsListEl = document.getElementById('stepsList');
+  const stepsTitleEl = document.getElementById('stepsTitle');
+  const clearFlowBtn = document.getElementById('clearFlowBtn');
+  let activeFlowId = null;
+
+  FLOWS.forEach((flow, idx) => {
+    const item = document.createElement('button');
+    item.className = 'flow-item';
+    item.dataset.flowId = flow.id;
+    item.innerHTML = `
+      <div class="fname"><span class="fnum">${idx+1}</span>${flow.name}</div>
+      <div class="fdesc">${flow.description}</div>
+    `;
+    item.addEventListener('click', () => {
+      if (activeFlowId === flow.id) { clearFlow(); return; }
+      applyFlow(flow);
+    });
+    flowListEl.appendChild(item);
+  });
+
+  clearFlowBtn.addEventListener('click', clearFlow);
+
+  function findEdgeBetween(a, b){
+    for (const e of EDGES){
+      if ((e.source === a && e.target === b) || (e.source === b && e.target === a)) return e.id;
+    }
+    return null;
+  }
+
+  function applyFlow(flow){
+    activeFlowId = flow.id;
+    searchInput.value = '';
+
+    // visited nodes with first-seen order
+    const orderMap = new Map();
+    flow.steps.forEach(s => { if (!orderMap.has(s.node)) orderMap.set(s.node, s.order); });
+
+    const usedEdgeIds = new Set();
+    for (let i = 0; i < flow.steps.length - 1; i++){
+      const a = flow.steps[i].node, b = flow.steps[i+1].node;
+      if (a === b) continue;
+      const eid = findEdgeBetween(a, b);
+      if (eid) usedEdgeIds.add(eid);
+    }
+
+    nodeEls.forEach(({ g, badgeText }, id) => {
+      if (orderMap.has(id)){
+        g.classList.remove('dimmed');
+        g.classList.add('flow-active');
+        badgeText.textContent = orderMap.get(id);
+      } else {
+        g.classList.add('dimmed');
+        g.classList.remove('flow-active');
+      }
+    });
+
+    edgeEls.forEach(({ g }, id) => {
+      if (usedEdgeIds.has(id)){
+        g.classList.remove('dimmed');
+        g.classList.add('flow-edge');
+      } else {
+        g.classList.add('dimmed');
+        g.classList.remove('flow-edge');
+      }
+    });
+
+    document.querySelectorAll('.flow-item').forEach(it => {
+      it.classList.toggle('active', it.dataset.flowId === flow.id);
+    });
+
+    stepsSection.style.display = '';
+    stepsTitleEl.textContent = flow.name;
+    clearFlowBtn.style.display = '';
+    stepsListEl.innerHTML = '';
+    flow.steps.forEach(step => {
+      const n = nodeById.get(step.node);
+      const li = document.createElement('li');
+      li.className = 'step-row';
+      li.innerHTML = `
+        <div class="step-num">${step.order}</div>
+        <div class="step-body">
+          <div class="snode"><span class="step-cat" style="background:var(${CAT_VAR[n.category]})"></span>${shortLabel(n)}</div>
+          <div class="saction">${step.action}</div>
+        </div>
+      `;
+      li.addEventListener('mouseenter', () => pulseNode(step.node, true));
+      li.addEventListener('mouseleave', () => pulseNode(step.node, false));
+      li.addEventListener('click', () => selectComponent(step.node));
+      stepsListEl.appendChild(li);
+    });
+  }
+
+  function pulseNode(id, on){
+    const entry = nodeEls.get(id);
+    if (!entry) return;
+    const rect = entry.g.querySelector('rect.card');
+    if (on){
+      rect.style.filter = 'drop-shadow(0 0 0 var(--accent)) drop-shadow(0 0 10px var(--accent))';
+      entry.g.setAttribute('transform', `translate(${entry.node.x},${entry.node.y}) scale(1.045)`);
+    } else {
+      rect.style.filter = '';
+      entry.g.setAttribute('transform', `translate(${entry.node.x},${entry.node.y}) scale(1)`);
+    }
+  }
+
+  function clearFlow(){
+    activeFlowId = null;
+    nodeEls.forEach(({ g }) => { g.classList.remove('dimmed', 'flow-active'); });
+    edgeEls.forEach(({ g }) => { g.classList.remove('dimmed', 'flow-edge'); });
+    document.querySelectorAll('.flow-item').forEach(it => it.classList.remove('active'));
+    stepsSection.style.display = 'none';
+    clearFlowBtn.style.display = 'none';
+  }
+
+  // ---------- Search ----------
+  const searchInput = document.getElementById('searchInput');
+  searchInput.addEventListener('input', () => {
+    const q = searchInput.value.trim().toLowerCase();
+    if (activeFlowId) clearFlow();
+    if (!q){
+      nodeEls.forEach(({ g }) => g.classList.remove('dimmed'));
+      edgeEls.forEach(({ g }) => g.classList.remove('dimmed'));
+      return;
+    }
+    nodeEls.forEach(({ g, node }) => {
+      const match = node.label.toLowerCase().includes(q) ||
+                    (node.subtitle||'').toLowerCase().includes(q) ||
+                    (node.module||'').toLowerCase().includes(q);
+      g.classList.toggle('dimmed', !match);
+    });
+    edgeEls.forEach(({ g, edge }) => {
+      const a = nodeById.get(edge.source), b = nodeById.get(edge.target);
+      const match = a.label.toLowerCase().includes(q) || b.label.toLowerCase().includes(q);
+      g.classList.toggle('dimmed', !match);
+    });
+  });
+
+  // ---------- Pan & zoom ----------
+  let scale = 1, tx = 0, ty = 0;
+  let isPanning = false, panStart = null, moved = false;
+  const viewport = el('g', { id: 'viewport' });
+  // wrap existing layers into a viewport group for transform
+  svg.insertBefore(viewport, edgeLayer);
+  viewport.appendChild(edgeLayer);
+  viewport.appendChild(nodeLayer);
+
+  function updateTransform(){
+    viewport.setAttribute('transform', `translate(${tx},${ty}) scale(${scale})`);
+  }
+  function clamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+
+  svg.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const rect = svg.getBoundingClientRect();
+    const vb = svg.viewBox.baseVal;
+    const mx = (e.clientX - rect.left) / rect.width * vb.width + vb.x;
+    const my = (e.clientY - rect.top) / rect.height * vb.height + vb.y;
+    const factor = e.deltaY < 0 ? 1.1 : 0.9;
+    const newScale = clamp(scale * factor, 0.45, 3);
+    tx = mx - (mx - tx) * (newScale / scale);
+    ty = my - (my - ty) * (newScale / scale);
+    scale = newScale;
+    updateTransform();
+  }, { passive:false });
+
+  let pointerDown = false, activePointerId = null, captured = false;
+  svg.addEventListener('pointerdown', (e) => {
+    pointerDown = true; moved = false; captured = false;
+    activePointerId = e.pointerId;
+    panStart = { x: e.clientX, y: e.clientY, tx, ty };
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (!pointerDown || e.pointerId !== activePointerId) return;
+    const rect = svg.getBoundingClientRect();
+    const vb = svg.viewBox.baseVal;
+    const dx = (e.clientX - panStart.x) / rect.width * vb.width;
+    const dy = (e.clientY - panStart.y) / rect.height * vb.height;
+    if (!moved && (Math.abs(dx) > 3 || Math.abs(dy) > 3)){
+      // real drag detected: start panning now, capture the pointer so it
+      // keeps tracking even if the cursor leaves the SVG mid-drag
+      moved = true; isPanning = true;
+      svg.classList.add('panning');
+      svg.setPointerCapture(e.pointerId);
+      captured = true;
+    }
+    if (!isPanning) return;
+    tx = panStart.tx + dx; ty = panStart.ty + dy;
+    updateTransform();
+  });
+  function endPan(e){
+    pointerDown = false; isPanning = false;
+    svg.classList.remove('panning');
+    if (captured && e && e.pointerId != null){
+      try { svg.releasePointerCapture(e.pointerId); } catch(err){}
+    }
+    captured = false;
+  }
+  svg.addEventListener('pointerup', endPan);
+  svg.addEventListener('pointerleave', (e) => { if (!captured) endPan(e); });
+
+  document.getElementById('zoomIn').addEventListener('click', () => { scale = clamp(scale*1.2, 0.45, 3); updateTransform(); });
+  document.getElementById('zoomOut').addEventListener('click', () => { scale = clamp(scale/1.2, 0.45, 3); updateTransform(); });
+  document.getElementById('zoomReset').addEventListener('click', () => { scale = 1; tx = 0; ty = 0; updateTransform(); });
+
+  updateTransform();
+})();
+</script>
+</body>
+</html>
