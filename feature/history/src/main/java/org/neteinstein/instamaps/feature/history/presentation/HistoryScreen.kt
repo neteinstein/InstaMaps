@@ -183,7 +183,8 @@ private fun HistoryEntryCard(
             val topLocation = entry.locations.firstOrNull()
             if (topLocation != null) {
                 Spacer(modifier = Modifier.height(12.dp))
-                // Top location row
+                // Top location row - LocationRow carries its own "Open in Google Maps" button, so
+                // a single-location entry needs nothing more below it.
                 LocationRow(location = topLocation, onOpenMaps = onOpenMaps)
 
                 // Expand/collapse for additional locations
@@ -217,12 +218,6 @@ private fun HistoryEntryCard(
                             }
                         }
                     }
-                } else {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    PrimaryButton(
-                        text = stringResource(R.string.history_open_maps),
-                        onClick = { onOpenMaps(topLocation) },
-                    )
                 }
             } else {
                 Spacer(modifier = Modifier.height(8.dp))
