@@ -19,7 +19,7 @@ already written down there.
   response-branching logic extracted into a testable pure function.
 - Run `./gradlew ktlintFormat` before finishing, and run the relevant module's tests
   (`./gradlew :module:test`) locally.
-- Update `agents.md`/`README.md` if the change affects the module list, tech stack, or
+- Update `agents.md`/`TECH.md` if the change affects the module list, tech stack, or
   build/test/lint commands, per that file's Documentation section.
 
 ## Output

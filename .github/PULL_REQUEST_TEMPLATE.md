@@ -24,5 +24,5 @@ Example:
 - [ ] `./gradlew ktlintCheck` passes (or `ktlintFormat` was run to fix style)
 - [ ] `./gradlew test` passes for all affected modules
 - [ ] New/changed logic has unit test coverage (domain and data layers especially)
-- [ ] `agents.md` / `README.md` updated if this changes architecture, setup, or dev workflow
+- [ ] `agents.md` / `TECH.md` / `README.md` updated if this changes architecture, setup, or dev workflow
 - [ ] No secrets, API keys, or credentials committed

@@ -175,7 +175,7 @@ explaining what the app does, followed by a card per requirement (the Gemini API
 resolves it. Tapping the API key card's CTA opens `feature:settings`, where you paste in a key and
 tap Save; get a free key from
 [Google AI Studio's API key page](https://aistudio.google.com/apikey) (see the README's
-"Getting a Gemini API key" section for the full walkthrough). The moment every requirement is
+"Get started" section for the full walkthrough). The moment every requirement is
 resolved, `MainActivity`'s readiness check (`rememberAppReadiness()`) flips over to `feature:share`'s
 main screen on its own - no explicit "continue" step. Revoking a permission from system Settings
 and reopening InstaMaps lands back on this gate automatically, since readiness is recomputed on
@@ -194,7 +194,7 @@ exact video the moment a fresh session is saved - see `feature:share`'s `ShareVi
 
 `feature:settings` also has an "Update to latest" button (`core:update`) for installing newer
 builds straight from GitHub Releases without going through the Play Store - see the README's
-"Updating InstaMaps" section for the user-facing flow. It needs no setup of its own: the
+"Using InstaMaps" section for the user-facing flow and `TECH.md` for the technical one. It needs no setup of its own: the
 "install unknown apps" permission it depends on is requested on demand, the first time the
 button is actually pressed, rather than being part of the onboarding gate above. The downloaded
 APK cleans itself up automatically (`UpdateApkCleanupReceiver`) once installed - nothing to
@@ -295,11 +295,14 @@ independent of the device's own language.
 
 ## Documentation
 
-Update `README.md` and this file whenever a change affects:
+Update `TECH.md` and this file whenever a change affects:
 
 - The module list or dependency graph (new/removed/renamed module)
 - The tech stack (new major library, replaced library, minSdk/compileSdk/targetSdk bump)
 - The development workflow (new required tool, changed build/test/lint/coverage commands)
+
+Update `README.md` (and its screenshots in `docs/screenshots/`) when a change affects what users
+see or do: features, setup steps, or screens. Keep implementation details in `TECH.md`.
 
 Stale docs are worse than no docs - if you're unsure whether a change is architecturally
 significant enough to warrant a docs update, err on the side of updating.
