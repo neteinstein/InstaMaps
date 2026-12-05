@@ -27,7 +27,7 @@ Share an Instagram Reel or TikTok to InstaMaps. It works out which place the vid
 
 <a href="docs/media/brag.mp4"><img src="docs/media/brag.gif" width="100%" alt="InstaMaps in 20 seconds: share a Reel, InstaMaps reads it, and the place opens in Google Maps"></a>
 
-<sub>▶️ Click the animation for the full video with sound · made with <a href="https://github.com/latent-spaces/brag">/brag</a></sub>
+<sub>▶️ <a href="docs/media/brag.mp4">Full video with sound (MP4, 20 s)</a> · made with <a href="https://github.com/latent-spaces/brag">/brag</a></sub>
 
 </div>
 
